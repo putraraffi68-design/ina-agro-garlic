@@ -284,3 +284,49 @@ ul.rek { margin: 0; padding-left: 20px; } ul.rek li { margin-bottom: 8px; } ul.r
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
 .lapis.batas { box-shadow: inset 0 0 0 2px var(--c); }
 @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* ---------- sumber data: riil / dummy ---------- */
+.data-switch { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; gap: 2px; }
+.data-switch button { border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted);
+  padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+.data-switch button.on { background: var(--card); color: var(--brand); box-shadow: 0 1px 3px rgba(42, 33, 28, .14); }
+.data-switch button[data-m="dummy"].on { color: var(--S3); }
+.demo-banner { background: #fbf0dc; border-bottom: 1px solid #ecd3a0; color: #6b4a10; font-size: 13.5px; padding: 9px 0; }
+.demo-banner .link { font-size: 13.5px; }
+.tag-dummy { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
+  background: #fbf0dc; color: #8a5a0b; border: 1px solid #ecd3a0; border-radius: 999px; padding: 3px 10px; vertical-align: middle; }
+@media (max-width: 1440px) { .brand small { display: none; } .header-in { gap: 18px; } .site-nav a { padding: 0 9px; } .user-box { gap: 8px; } }
+@media (max-width: 1180px) and (min-width: 961px) { .user-box #user-label { display: none; } }
+
+/* ---------- halaman Metode ---------- */
+.metode { padding: 30px 32px; margin-bottom: 24px; scroll-margin-top: 90px; }
+.metode h2 { font-size: 24px; font-weight: 800; margin: 6px 0 14px; }
+.metode h3 { font-size: 17px; margin: 26px 0 10px; }
+.metode h4 { margin: 0 0 6px; font-size: 15px; }
+.metode p { max-width: 78ch; }
+.metode .note { margin: 22px 0 0; }
+.metode .note ul { margin: 6px 0 0; padding-left: 20px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
+.alur { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 8px 0 16px; counter-reset: a; }
+.alur div { background: var(--soft); border-radius: 12px; padding: 14px; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.alur b { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 13px; }
+.tabel-geser { overflow-x: auto; }
+.tabel-kriteria { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+.tabel-kriteria th, .tabel-kriteria td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tabel-kriteria thead th { font-size: 13px; background: var(--bg); }
+.rujukan { padding-left: 20px; margin: 10px 0 0; }
+.rujukan li { margin-bottom: 12px; }
+.ml-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 16px 0 6px; }
+.ml-grid.dua { grid-template-columns: repeat(2, 1fr); }
+.ml-grid > div { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--card); }
+.ml-grid p { margin: 0; }
+.metode table:not(.tabel-kriteria) { width: 100%; border-collapse: collapse; }
+.metode table:not(.tabel-kriteria) td, .metode table:not(.tabel-kriteria) th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+@media (max-width: 960px) {
+  .alur, .ml-grid { grid-template-columns: 1fr 1fr; }
+  .metode { padding: 22px; }
+}
+@media (max-width: 560px) {
+  .alur, .ml-grid, .ml-grid.dua { grid-template-columns: 1fr; }
+  .data-switch button { padding: 4px 8px; font-size: 12px; }
+}

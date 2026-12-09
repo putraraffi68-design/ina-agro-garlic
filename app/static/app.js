@@ -11,6 +11,7 @@ const S = {
   hasil: null,
   kriteria: null,
   info: null,          // mode & sumber data
+  dataMode: localGet("ag_data"),  // "riil" / "dummy" (demo); null = bawaan server
   maps: [],
 };
 const WARNA = { S1: "#1f7a3a", S2: "#7a9a1f", S3: "#c27c0e", N: "#b3261e" };
@@ -22,6 +23,8 @@ function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&am
 function angka(v) { return typeof v === "number" ? String(v).replace(".", ",") : esc(v); }
 
 async function api(path, opt = {}) {
+  if (S.dataMode && (!opt.method || opt.method === "GET") && path.startsWith("/api/v1/"))
+    path += (path.includes("?") ? "&" : "?") + "data=" + S.dataMode;
   const headers = { "Content-Type": "application/json" };
   if (S.token) headers.Authorization = "Bearer " + S.token;
   const r = await fetch(path, { ...opt, headers, body: opt.body ? JSON.stringify(opt.body) : undefined });
@@ -41,7 +44,7 @@ function adaConsent() { return S.user ? S.user.consent : S.consentTamu; }
 function masukAtauTamu() { return !!S.user || S.tamu; }
 
 /* ---------------- router ---------------- */
-const LAYAR = { login: layarLogin, home: layarHome, analisis: layarAnalisis, hasil: layarHasil, peta: layarPeta, profil: layarProfil };
+const LAYAR = { login: layarLogin, home: layarHome, analisis: layarAnalisis, hasil: layarHasil, peta: layarPeta, metode: layarMetode, profil: layarProfil };
 
 async function route() {
   S.maps.forEach((m) => m.remove()); S.maps = [];
@@ -54,6 +57,7 @@ async function route() {
   const tab = r === "hasil" ? "analisis" : r;
   document.querySelectorAll(".site-nav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
   $("#user-label").textContent = S.user ? (S.user.nama || S.user.kontak) : "Mode tamu";
+  tampilModeData();
   window.scrollTo(0, 0);
   await fn();
 }
@@ -66,6 +70,29 @@ async function init() {
   }
   try { S.kriteria = await api("/api/v1/kriteria"); } catch {}
   try { S.info = await api("/api/v1/info-data"); } catch {}
+  if (S.dataMode && S.info && !S.info.mode_tersedia?.includes(S.dataMode)) S.dataMode = null;
+  document.querySelectorAll("#data-switch [data-m]").forEach((b) => (b.onclick = () => gantiModeData(b.dataset.m)));
+  route();
+}
+
+/* ---------------- Sumber data: riil / dummy (demo) ---------------- */
+const LOKASI_AWAL = { riil: { lat: -7.33, lon: 110.04 }, dummy: { lat: -7.30, lon: 110.04 } };
+function modeData() { return S.info?.mode || S.dataMode || "riil"; }
+function tampilModeData() {
+  const m = modeData();
+  document.querySelectorAll("#data-switch [data-m]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.m === m);
+    b.hidden = S.info?.mode_tersedia ? !S.info.mode_tersedia.includes(b.dataset.m) : false;
+  });
+  $("#demo-banner").hidden = m !== "dummy" || location.hash === "#login";
+}
+async function gantiModeData(m) {
+  if (m === modeData()) return;
+  S.dataMode = m; localSet("ag_data", m);
+  try { S.info = await api("/api/v1/info-data"); } catch {}
+  S.data = null; S.hasil = null; S.manual = {}; S.modeManual = false;
+  S.lokasi = { ...LOKASI_AWAL[m] };
+  toast(m === "dummy" ? "Mode demo: memakai data dummy" : "Memakai data riil");
   route();
 }
 
@@ -157,7 +184,7 @@ async function layarHome() {
   <p class="skala-note">Kelas akhir mengikuti parameter yang paling buruk (hukum minimum). Parameter itu disebut faktor pembatas, dan rekomendasi budidaya disusun untuk memperbaikinya.</p>
   <div class="grid-2">
     <div class="card" id="home-riw"><h3>Analisis tersimpan terakhir</h3><div class="muted small">${S.user ? "Memuat…" : "Masuk dengan akun untuk menyimpan riwayat analisis."}</div></div>
-    <div class="card"><h3>${S.info?.mode === "riil" ? `Sentra bawang putih (${S.info.jumlah_unit} unit lahan riil)` : "Kawasan cakupan (MVP)"}</h3><div id="home-kaw" class="kaw-list"><span class="small muted">Memuat…</span></div></div>
+    <div class="card"><h3>${S.info?.mode === "riil" ? `Sentra bawang putih (${S.info.jumlah_unit} unit lahan riil)` : "Kawasan demo (data dummy)"}</h3><div id="home-kaw" class="kaw-list"><span class="small muted">Memuat…</span></div></div>
   </div>`;
   api("/api/v1/kawasan").then((k) => {
     $("#home-kaw").innerHTML = k.map((x) => `<div class="kaw"><span>${esc(x.nama)}, <span class="muted">Kab. ${esc(x.kabupaten)}</span></span><button class="link" data-c="${x.pusat}">Analisis di sini</button></div>`).join("");
@@ -189,7 +216,7 @@ function bantuan() {
   <li>Cari nama desa/kecamatan atau ketik koordinat (mis. <i>-7.33, 110.04</i>), atau klik peta / tombol <b>Lokasi saya</b>.</li>
   <li>Periksa <b>data otomatis</b> lokasi. Jika punya hasil uji tanah sendiri, klik <b>Ubah manual</b>.</li>
   <li>Klik <b>Analisis Kesesuaian</b> untuk melihat kelas, faktor pembatas, dan rekomendasi.</li></ol>
-  ${S.info?.mode === "riil" ? `<p class="small muted">Data riil: tanah dari SoilGrids (ISRIC, 250 m), iklim dari ERA5 2014–2023, lereng dari Copernicus DEM 90 m. Titik di dalam ${S.info.jumlah_kawasan} sentra tampil instan; titik lain di Indonesia diambil langsung (±5–10 detik). Drainase masih estimasi dari tekstur dan lereng. Ambang kriteria belum dikalibrasi pakar.</p>` : `<p class="small muted">Prototipe: data lokasi masih data contoh untuk 3 kawasan (Temanggung, Sembalun, Tawangmangu) dan ambang kriteria belum dikalibrasi pakar.</p>`}`);
+  ${S.info?.mode === "riil" ? `<p class="small muted">Data riil: tanah dari SoilGrids (ISRIC, 250 m), iklim dari ERA5 2014–2023, lereng dari Copernicus DEM 90 m. Titik di dalam ${S.info.jumlah_kawasan} sentra tampil instan; titik lain di Indonesia diambil langsung (±5–10 detik). Drainase masih estimasi dari tekstur dan lereng. Ambang kriteria belum dikalibrasi pakar.</p>` : `<p class="small muted">Mode demo: data lokasi adalah data dummy untuk 3 kawasan (Temanggung, Sembalun, Tawangmangu), dirancang agar kelas S1, S2, S3, dan N semuanya muncul. Bukan hasil pengukuran lapangan.</p>`}`);
 }
 
 /* ---------------- Layar 2: Analisis Lahan ---------------- */
@@ -273,7 +300,7 @@ async function setLokasi(lat, lon, geser = false) {
   }
   if (!$("#coord")) return;
   $("#coord").textContent = `Koordinat: ${lat.toFixed(5)}, ${lon.toFixed(5)} · klik peta atau geser pin untuk memindah`;
-  const sedang = setTimeout(() => { if ($("#data-isi")) $("#data-isi").innerHTML = `<div class="muted small">Mengambil data riil tanah, iklim, dan lereng untuk titik ini… (±5–10 detik)</div>`; }, 400);
+  const sedang = setTimeout(() => { if ($("#data-isi")) $("#data-isi").innerHTML = `<div class="muted small">${modeData() === "riil" ? "Mengambil data riil tanah, iklim, dan lereng untuk titik ini… (±5–10 detik)" : "Memuat data dummy…"}</div>`; }, 400);
   const req = (S._req = (S._req || 0) + 1);
   try {
     const d = await api(`/api/v1/data-lokasi?lat=${lat}&lon=${lon}`);
@@ -284,7 +311,7 @@ async function setLokasi(lat, lon, geser = false) {
     clearTimeout(sedang);
     if (req !== S._req) return;
     S.data = null;
-    $("#data-isi").innerHTML = `<div class="error">${esc(ex.message)}.</div><div class="small muted">${S.info?.mode === "riil" ? "Pilih titik daratan di Indonesia. Sentra yang datanya sudah dikumpulkan ditandai kotak garis putus-putus." : "Kawasan cakupan ditandai kotak garis putus-putus di peta. Coba cari \"Kledung\", \"Sembalun\", atau \"Tawangmangu\"."}</div>`;
+    $("#data-isi").innerHTML = `<div class="error">${esc(ex.message)}.</div><div class="small muted">${S.info?.mode === "riil" ? "Pilih titik daratan di Indonesia. Sentra yang datanya sudah dikumpulkan ditandai kotak garis putus-putus." : "Mode demo hanya mencakup 3 kawasan data dummy (kotak garis putus-putus). Coba cari \"Kledung\", \"Sembalun\", atau \"Tawangmangu\", atau pindah ke data riil."}</div>`;
     return;
   }
   renderData();
@@ -337,7 +364,7 @@ async function jalankanAnalisis() {
   const b = $("#b-analisis"); b.disabled = true; b.textContent = "Menganalisis…";
   try {
     S.hasil = await api("/api/v1/analisis", { method: "POST", body: {
-      lat: S.lokasi.lat, lon: S.lokasi.lon, user_id: S.user?.id || null, consent: adaConsent(), parameter_manual: S.manual } });
+      lat: S.lokasi.lat, lon: S.lokasi.lon, user_id: S.user?.id || null, consent: adaConsent(), parameter_manual: S.manual, data: modeData() } });
     location.hash = "#hasil";
   } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   finally { b.disabled = false; b.textContent = "Analisis Kesesuaian"; }
@@ -354,7 +381,7 @@ function layarHasil() {
       <div class="v">${angka(d.nilai)}${d.satuan ? " " + esc(d.satuan) : ""}${d.dekat_ambang ? " *" : ""}</div><div class="kl kelas-${d.kelas}">${d.kelas}</div></div>`;
   };
   $("#view").innerHTML = `
-  <div class="page-head"><div><a class="back" href="#analisis">← Kembali ke Analisis Lahan</a><h1>Hasil Kesesuaian</h1>
+  <div class="page-head"><div><a class="back" href="#analisis">← Kembali ke Analisis Lahan</a><h1>Hasil Kesesuaian${h.sumber_data === "dummy" ? ` <span class="tag-dummy">data dummy</span>` : ""}</h1>
     <p class="muted">Desa ${esc(h.lokasi.desa)}, ${h.lokasi.kecamatan && h.lokasi.kecamatan !== "-" ? `Kec. ${esc(h.lokasi.kecamatan)}, ` : ""}Kab. ${esc(h.lokasi.kabupaten)} · ${h.lokasi.lat.toFixed(5)}, ${h.lokasi.lon.toFixed(5)}</p></div>
     <div class="head-act"><button class="btn" id="b-simpan">${h._tersimpan ? "Tersimpan ✓" : "Simpan ke riwayat"}</button>
       <button class="btn primary" id="b-pdf">Unduh PDF</button>
@@ -420,7 +447,7 @@ function kartuPanen(h) {
     <div class="panen-angka"><b>${angka(p.ton_per_ha)}</b> ton/ha <span class="muted small">rentang ${angka(lo)}–${angka(hi)} ton/ha</span></div>
     <div class="bar"><span class="rng" style="left:${pct(lo)};width:calc(${pct(hi)} - ${pct(lo)})"></span><span class="pt" style="left:${pct(p.ton_per_ha)}"></span>
       ${p.rerata_sentra_ton_per_ha ? `<span class="avg" style="left:${pct(p.rerata_sentra_ton_per_ha)}" title="rata-rata sentra"></span>` : ""}</div>
-    <p class="small muted">Rata-rata produktivitas sentra (BPS): ${angka(p.rerata_sentra_ton_per_ha)} ton/ha · galat rata-rata saat diuji ±${angka(p.mae_ton_per_ha)} ton/ha. ${esc(p.catatan)} <button class="link" onclick="infoModel()">tentang model</button></p>
+    <p class="small muted">Rata-rata produktivitas sentra (BPS): ${angka(p.rerata_sentra_ton_per_ha)} ton/ha · galat rata-rata saat diuji ±${angka(p.mae_ton_per_ha)} ton/ha. ${esc(p.catatan)} <a class="link" href="#metode" onclick="S._fokus='ml'">cara kerja model</a></p>
     ${p.dalam_data_latih ? "" : `<div class="note small">Lokasi ini di luar kabupaten yang ada di data latih. Saat diuji pada kabupaten baru, model belum lebih akurat daripada rata-rata sentra, jadi anggap angka ini perkiraan kasar.</div>`}</div>`;
 }
 async function infoModel() {
@@ -453,7 +480,7 @@ async function layarPeta() {
       <div class="card"><h3>Kawasan</h3><div class="chips" id="chips"></div></div>
       <div class="card"><h3>Legenda</h3><div class="legend">${["S1", "S2", "S3", "N"].map((k) => `<span style="--c:${WARNA[k]}">${k} · ${esc(S.kriteria?.label_kelas?.[k] || "")}</span>`).join("")}</div></div>
       <div class="card"><h3>Ringkasan kawasan</h3><div id="ringkas" class="small"></div></div>
-      <p class="small muted">${S.info?.mode === "riil" ? "Sumber: SoilGrids (ISRIC), ERA5 (Open-Meteo), Copernicus DEM. Drainase diestimasi." : "Data petak masih data contoh sampai data riil dimuat."}</p>
+      <p class="small muted">${S.info?.mode === "riil" ? "Sumber: SoilGrids (ISRIC), ERA5 (Open-Meteo), Copernicus DEM. Drainase diestimasi." : "Mode demo: nilai petak adalah data dummy, dirancang agar semua kelas S1–N muncul."}</p>
     </aside>
   </div>`;
   const map = L.map("pmap"); S.maps.push(map);
@@ -485,6 +512,84 @@ function bantuanPeta() {
   modal(`<h3>Peta kesesuaian</h3><p>Tiap petak adalah satu unit lahan di kawasan cakupan MVP, diwarnai menurut kelas kesesuaiannya untuk bawang putih. Klik petak untuk melihat faktor pembatas, lalu "Analisis di sini" untuk rincian dan rekomendasi.</p><p class="small muted">Sumber data: SoilGrids (ISRIC), ERA5 (Open-Meteo), Copernicus DEM; drainase diestimasi dari tekstur dan lereng.</p>`);
 }
 
+/* ---------------- Metode: sumber kriteria rule-based & penjelasan ML ---------------- */
+function teksRentang(p, kelas) {
+  if (p.jenis === "kategorik") return Object.entries(p.pilihan).filter(([, k]) => k === kelas).map(([o]) => o).join(", ") || "–";
+  const f = (v) => String(v).replace(".", ",");
+  const r = p.rentang.filter((x) => x.kelas === kelas).map((x) => (x.max === 99 ? `≥ ${f(x.min)}` : x.min <= 0 ? `< ${f(x.max)}` : `${f(x.min)}–${f(x.max)}`));
+  if (kelas === "N") return "di luar rentang S1–S3";
+  return r.join(" atau ") || "–";
+}
+
+async function layarMetode() {
+  const K = S.kriteria || {}, P = K.parameter || {}, rj = K.rujukan || {};
+  $("#view").innerHTML = `
+  <div class="page-head"><div><h1>Metode &amp; Sumber</h1><p class="muted">Dari mana kelas kesesuaian berasal, dan bagaimana prediksi hasil panen dihitung.</p></div>
+    <div class="head-act"><a class="btn" href="#metode" onclick="lompat('rb');return false">Rule-based</a><a class="btn" href="#metode" onclick="lompat('ml');return false">Prediksi panen (ML)</a><a class="btn" href="#metode" onclick="lompat('data');return false">Sumber data</a></div></div>
+
+  <section class="card metode" id="sec-rb">
+    <span class="eyebrow">Bagian 1 · Sistem pakar rule-based</span>
+    <h2>Bagaimana kelas S1, S2, S3, dan N ditentukan</h2>
+    <div class="alur">
+      <div><b>1</b><span>Ambil 7 data lahan di titik yang dipilih</span></div>
+      <div><b>2</b><span>Cocokkan tiap nilai dengan tabel kriteria → kelas per parameter</span></div>
+      <div><b>3</b><span>Kelas akhir = kelas <i>terburuk</i> (hukum minimum)</span></div>
+      <div><b>4</b><span>Parameter terburuk = faktor pembatas → rekomendasi</span></div>
+    </div>
+    <p>Contoh: suhu S1, pH S2, lereng S3, sisanya S1 → kelas akhir <b>S3</b>, faktor pembatasnya lereng. Cara ini disebut <i>matching</i> dengan hukum minimum: satu faktor yang paling buruk sudah cukup untuk membatasi hasil tanaman, walaupun faktor lain bagus.</p>
+    <h3>Tabel kriteria yang dipakai aplikasi</h3>
+    <div class="tabel-geser"><table class="tabel-kriteria"><thead><tr><th>Parameter</th><th class="kelas-S1">S1 Sangat sesuai</th><th class="kelas-S2">S2 Cukup sesuai</th><th class="kelas-S3">S3 Sesuai marginal</th><th class="kelas-N">N Tidak sesuai</th></tr></thead>
+      <tbody>${Object.values(P).map((p) => `<tr><td><b>${esc(p.label)}</b>${p.satuan ? ` <span class="muted small">(${esc(p.satuan)})</span>` : ""}</td>${["S1", "S2", "S3", "N"].map((k) => `<td>${esc(teksRentang(p, k))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <h3>Asal kriteria ini</h3>
+    <p>${esc(rj.ringkas || "")}</p>
+    <ol class="rujukan">${(rj.daftar || []).map((r) => `<li><div>${esc(r.kutipan)}</div><div class="small muted">Dipakai untuk: ${esc(r.dipakai_untuk)}</div>${r.url ? `<a class="small" href="${esc(r.url)}" target="_blank" rel="noopener">Buka sumber ↗</a>` : ""}</li>`).join("")}</ol>
+    <div class="note"><b>Yang disederhanakan dan masih perlu dibenahi</b><ul>${(rj.penyederhanaan || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+  </section>
+
+  <section class="card metode" id="sec-ml">
+    <span class="eyebrow">Bagian 2 · Machine learning</span>
+    <h2>Prediksi hasil panen: cara kerja dan cara membacanya</h2>
+    <p>Selain kelas kesesuaian, aplikasi memperkirakan <b>produktivitas bawang putih (ton per hektare)</b> di titik yang dianalisis. Kelas kesesuaian berasal dari aturan pakar, sedangkan angka ini berasal dari <b>pola data panen nyata</b> yang dipelajari komputer.</p>
+    <div class="ml-grid">
+      <div><h4>1. Data yang dipelajari</h4><p class="small" id="ml-data">Memuat…</p></div>
+      <div><h4>2. Ciri yang dilihat model</h4><p class="small">Suhu rerata dan curah hujan tahun itu (ERA5), serta pH, C-organik, lereng, dan elevasi lahan sentra (SoilGrids, DEM). Drainase dan tekstur tidak ikut dipakai model.</p></div>
+      <div><h4>3. Cara model menebak</h4><p class="small"><b>Random Forest</b> = kumpulan 300 "pohon keputusan". Tiap pohon belajar dari sampel data yang sedikit berbeda dan membuat aturan bercabang, misalnya (ilustrasi) <i>"jika C-organik &gt; 3% dan suhu &lt; 20 °C, hasil sekitar 8 ton/ha"</i>. Untuk lokasi baru, ke-300 pohon masing-masing menebak.</p></div>
+      <div><h4>4. Angka yang tampil</h4><p class="small"><b>Angka besar</b> = nilai tengah (median) tebakan semua pohon. <b>Rentang</b> = 80% tebakan pohon berada di antara dua angka itu (persentil 10–90). Makin lebar rentangnya, makin ragu modelnya.</p></div>
+    </div>
+    <h3>Seberapa akurat?</h3>
+    <p class="small">Model diuji dengan data yang <i>tidak</i> ikut dipelajari, lalu dibandingkan dengan tebakan paling sederhana: "pakai saja rata-rata semua sentra". Ukurannya MAE (galat rata-rata, makin kecil makin baik).</p>
+    <div id="ml-eval" class="small muted">Memuat…</div>
+    <h3>Faktor yang paling memengaruhi tebakan</h3>
+    <div id="ml-fitur" class="small muted">Memuat…</div>
+    <div class="note"><b>Cara memakai angka ini dengan benar</b><ul>
+      <li>Anggap sebagai <b>perkiraan awal</b>, bukan janji hasil. Varietas, benih, pemupukan, hama, dan cuaca musim itu sangat menentukan.</li>
+      <li>Lebih bisa dipercaya untuk lokasi di kabupaten yang ada di data latih. Di luar itu, aplikasi memberi tanda "perkiraan kasar".</li>
+      <li>Model ini terpisah dari kelas kesesuaian: lahan kelas S3 bisa saja diprediksi panennya cukup baik bila petani sudah mengatasi faktor pembatasnya.</li>
+    </ul></div>
+  </section>
+
+  <section class="card metode" id="sec-data">
+    <span class="eyebrow">Bagian 3 · Sumber data</span>
+    <h2>Data riil dan data dummy</h2>
+    <div class="ml-grid dua">
+      <div><h4>Data riil</h4><p class="small">Tanah dari SoilGrids 2.0 (ISRIC, 250 m), iklim dari ERA5 rata-rata 2014–2023 (Open-Meteo), lereng dan elevasi dari Copernicus DEM, nama desa dari OpenStreetMap. Drainase diestimasi dari tekstur dan lereng. Mencakup 11 sentra, dan titik lain di Indonesia diambil langsung.</p></div>
+      <div><h4>Data dummy (mode demo)</h4><p class="small">3 kawasan (Temanggung, Sembalun, Tawangmangu) × 36 petak. Nilainya <b>dirancang</b> agar semua kelas muncul: sekitar 30% S1, 30% S2, 22% S3, dan 18% N, dengan faktor pembatas khas tiap kawasan. Dipakai untuk demo dan pengujian, <b>bukan</b> kondisi lapangan sebenarnya. Pilih lewat tombol <b>Data riil / Data dummy</b> di bagian atas.</p></div>
+    </div>
+  </section>`;
+  if (S._fokus) { lompat(S._fokus); S._fokus = null; }
+  const m = await api("/api/v1/model-panen").catch(() => null);
+  if (!m || m.tersedia === false) { $("#ml-data").textContent = "Model belum dilatih."; return; }
+  $("#ml-data").innerHTML = `${m.jumlah_data} data produktivitas riil dari BPS (produksi ÷ luas panen) di ${m.jumlah_kabupaten} kabupaten sentra, tahun ${m.tahun[0]}–${m.tahun[1]}. Rata-ratanya ${angka(m.rerata_produktivitas_ton_ha)} ton/ha.`;
+  const ev = (e) => (e.mae_ton_ha < e.mae_baseline_ton_ha ? `<span class="kelas-S1">lebih baik dari rata-rata</span>` : `<span class="kelas-N">belum lebih baik dari rata-rata</span>`);
+  $("#ml-eval").innerHTML = `<table><thead><tr><th>Skenario uji</th><th>Model</th><th>Tebak rata-rata</th><th>Kesimpulan</th></tr></thead><tbody>
+    <tr><td>Tahun baru di kabupaten yang sudah dikenal</td><td><b>±${angka(m.evaluasi_tahun_baru.mae_ton_ha)}</b> ton/ha</td><td>±${angka(m.evaluasi_tahun_baru.mae_baseline_ton_ha)} ton/ha</td><td>${ev(m.evaluasi_tahun_baru)}</td></tr>
+    <tr><td>Kabupaten baru (belum pernah dilihat)</td><td><b>±${angka(m.evaluasi_kabupaten_baru.mae_ton_ha)}</b> ton/ha</td><td>±${angka(m.evaluasi_kabupaten_baru.mae_baseline_ton_ha)} ton/ha</td><td>${ev(m.evaluasi_kabupaten_baru)}</td></tr></tbody></table>
+    <p class="small muted">Artinya: untuk sentra yang datanya sudah ada, tebakan model rata-rata meleset sekitar ${angka(m.evaluasi_tahun_baru.mae_ton_ha)} ton/ha. Untuk kabupaten baru, model belum bisa diandalkan karena baru belajar dari ${m.jumlah_kabupaten} kabupaten. Menambah data kabupaten lain adalah cara utama meningkatkan akurasi.</p>`;
+  $("#ml-fitur").innerHTML = `<table><tbody>${Object.entries(m.kepentingan_fitur).map(([k, v]) => `<tr><td>${esc(k)}</td><td style="width:55%"><div class="imp" style="width:${(v * 100).toFixed(0)}%"></div></td><td>${(v * 100).toFixed(0)}%</td></tr>`).join("")}</tbody></table>
+    <p class="small muted">Persentase menunjukkan seberapa sering dan seberapa besar ciri itu dipakai pohon untuk memisahkan hasil tinggi dan rendah. Nilai 0% berarti model hampir tidak memakainya, bukan berarti ciri itu tidak penting bagi tanaman.</p>`;
+}
+function lompat(id) { const el = document.getElementById("sec-" + id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+
 /* ---------------- Profil ---------------- */
 async function layarProfil() {
   const u = S.user;
@@ -497,7 +602,7 @@ async function layarProfil() {
       <div class="card"><h3>Pengaturan akun &amp; privasi</h3>
         <label class="switch"><span>Izinkan lokasi lahan dipakai untuk analisis kesesuaian (opt-in)</span><input type="checkbox" id="sw-consent" ${adaConsent() ? "checked" : ""}></label>
         <p class="small muted">Jika dicabut, analisis tidak dapat dijalankan. <button class="link" onclick="kebijakanPrivasi()">Kebijakan privasi</button></p></div>
-      <div class="card"><h3>Tentang metode</h3><p class="small">Sistem pakar rule-based mengikuti kerangka FAO (1976) dan juknis BBSDLP (disederhanakan). Tujuh parameter dinilai: suhu, curah hujan, pH, C-organik, lereng, drainase, tekstur. Kelas akhir = kelas terburuk. Ambang kriteria disimpan di file JSON agar dapat dikalibrasi pakar.</p></div>
+      <div class="card"><h3>Tentang metode</h3><p class="small">Sistem pakar rule-based mengikuti kerangka FAO (1976) dan juknis BBSDLP (disederhanakan). Tujuh parameter dinilai: suhu, curah hujan, pH, C-organik, lereng, drainase, tekstur. Kelas akhir = kelas terburuk. Ambang kriteria disimpan di file JSON agar dapat dikalibrasi pakar. <a href="#metode">Baca sumber kriteria</a></p></div>
     </aside>
   </div>`;
   $("#sw-consent").onchange = async (e) => {

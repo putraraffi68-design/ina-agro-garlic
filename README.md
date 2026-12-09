@@ -42,7 +42,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
 
-Hasil saat dibuat: **29 tes lulus**, termasuk 20 kasus berlabel dari PoC (20/20) dan uji kontrak API.
+Hasil terakhir: **42 tes lulus**, termasuk 20 kasus berlabel dari PoC (20/20), uji kontrak API, uji data dummy, dan uji keamanan PDF.
 
 ## Cara mencoba
 
@@ -71,9 +71,33 @@ Aplikasi sekarang memakai **data riil** secara bawaan (`DATA_MODE=riil`):
 - `app/data/unit_lahan_riil.json` berisi 686 unit lahan (petak ±2 km) di 11 sentra bawang putih,
   dibuat dengan `python scripts/kumpulkan_data_riil.py` (butuh internet, ±5 menit).
 - Titik lain di Indonesia diambil langsung saat dianalisis (±4–7 detik, lalu di-cache).
-- Mode lama (data contoh, tanpa internet): jalankan dengan `DATA_MODE=contoh`.
+- Mode demo (data dummy, tanpa internet): lihat bagian **Data dummy** di bawah.
 - **Temuan:** dengan kriteria PoC, sebagian besar lahan sentra jatuh ke kelas N karena curah hujan
   tahunan 2.500–4.600 mm. Kriteria curah hujan perlu diganti ke curah hujan masa tanam sesuai juknis BBSDLP.
+
+## Data dummy (mode demo)
+
+Dengan data riil, hampir semua petak jatuh ke kelas S3/N, sehingga kelas S1 dan S2 sulit diperlihatkan saat demo.
+Karena itu tersedia **data dummy** yang bisa dipilih lewat tombol **Data riil / Data dummy** di header aplikasi
+(atau parameter API `data=dummy`, atau `DATA_MODE=dummy` untuk bawaan server).
+
+- 3 kawasan (Temanggung, Sembalun, Tawangmangu) × 36 petak, dibangkitkan di `app/data_spasial.py` dari
+  `app/data/kawasan_dummy.json`.
+- Nilai tiap petak **dirancang** agar semua kelas muncul di tiap kawasan: ±30% S1, 30% S2, 22% S3, 18% N, dengan
+  faktor pembatas khas tiap kawasan (mis. lereng & curah hujan di Temanggung, drainase & tekstur di Sembalun).
+- Selalu ditandai: banner "Mode demo · data dummy" di semua layar, label di halaman hasil, dan catatan di PDF.
+  Data ini **bukan** hasil pengukuran lapangan.
+
+## Halaman Metode
+
+Menu **Metode** menjelaskan (1) cara kerja rule-based beserta tabel kriteria dan asal-usulnya, (2) cara kerja
+prediksi panen ML dan cara membaca angkanya, dan (3) perbedaan data riil dan dummy. Daftar rujukan disimpan di
+`app/data/kriteria_bawang_putih.json` (bagian `rujukan`) sehingga bisa diperbarui tanpa mengubah kode.
+
+**Asal kriteria:** kerangka kelas S1/S2/S3/N mengikuti FAO (1976) *A Framework for Land Evaluation*; metode
+pencocokan dan hukum minimum mengikuti Ritung dkk. (2011) *Petunjuk Teknis Evaluasi Lahan untuk Komoditas
+Pertanian* (BBSDLP). Angka ambangnya berasal dari tabel PoC LKP 6 yang menyederhanakan juknis menjadi 7 parameter,
+dan belum dicocokkan satu per satu dengan tabel bawang putih di juknis maupun dikalibrasi pakar.
 
 ## Prediksi hasil panen (ML)
 

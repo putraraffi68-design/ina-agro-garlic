@@ -31,6 +31,10 @@ def buat_pdf(h):
     el.append(Paragraph(
         f"ID analisis: {_e(h['analysis_id'])} · Dibuat: {_e(h.get('waktu', '-'))}", kecil))
     el.append(Spacer(1, 10))
+    if h.get("sumber_data") == "dummy":
+        el.append(Paragraph("<font color='#b3261e'><b>DATA DUMMY (DEMO)</b></font>: nilai lahan pada laporan ini "
+                            "dirancang untuk demonstrasi, bukan hasil pengukuran lapangan.", ss["Normal"]))
+        el.append(Spacer(1, 6))
     el.append(Paragraph(
         f"<b>Lokasi:</b> Desa {_e(lok.get('desa', '-'))}, Kec. {_e(lok.get('kecamatan', '-'))}, "
         f"Kab. {_e(lok.get('kabupaten', '-'))} ({float(lok['lat']):.5f}, {float(lok['lon']):.5f})", ss["Normal"]))
@@ -88,7 +92,7 @@ def buat_pdf(h):
     el.append(Spacer(1, 10))
     el.append(Paragraph(
         "Metode: sistem pakar rule-based (FAO 1976 / juknis BBSDLP, disederhanakan). Kelas akhir = "
-        "kelas terburuk dari semua parameter (hukum minimum). Prototipe: data spasial masih data "
-        "contoh dan ambang kriteria belum dikalibrasi pakar.", kecil))
+        "kelas terburuk dari semua parameter (hukum minimum). Prototipe: ambang kriteria disederhanakan "
+        "dan belum dikalibrasi pakar.", kecil))
     doc.build(el)
     return buf.getvalue()

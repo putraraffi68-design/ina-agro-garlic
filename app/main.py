@@ -43,6 +43,7 @@ class AnalisisIn(BaseModel):
     lon: float = Field(..., ge=-180, le=180)
     user_id: Optional[str] = None
     consent: bool = False
+    data: Optional[str] = Field(None, description="sumber data: 'riil' atau 'dummy' (demo); kosong = bawaan server")
     parameter_manual: dict = Field(default_factory=dict,
                                    description="opsional, dari uji tanah sendiri, mis. {'ph_tanah': 5.3}")
 
@@ -123,27 +124,31 @@ def kriteria():
     return KRITERIA
 
 
+DATA_Q = Query(None, description="sumber data: 'riil' atau 'dummy' (demo); kosong = bawaan server")
+
+
 @app.get("/api/v1/kawasan")
-def kawasan():
-    return data_spasial.daftar_kawasan()
+def kawasan(data: Optional[str] = DATA_Q):
+    return data_spasial.daftar_kawasan(data)
 
 
 @app.get("/api/v1/cari")
-def cari(q: str = Query(..., min_length=2)):
-    return data_spasial.cari_tempat(q)
+def cari(q: str = Query(..., min_length=2), data: Optional[str] = DATA_Q):
+    return data_spasial.cari_tempat(q, mode=data)
 
 
-def _sumber():
-    return data_spasial.sumber_parameter() or {k: PARAM[k]["sumber"] for k in DAFTAR_PARAMETER}
+def _sumber(mode=None):
+    return data_spasial.sumber_parameter(mode) or {k: PARAM[k]["sumber"] for k in DAFTAR_PARAMETER}
 
 
-def _ambil_lokasi(lat, lon):
+def _ambil_lokasi(lat, lon, mode=None):
     try:
-        d = data_spasial.data_lokasi(lat, lon)
+        d = data_spasial.data_lokasi(lat, lon, mode)
     except Exception:
         raise HTTPException(503, {"error": "sumber data riil (SoilGrids/Open-Meteo) sedang tidak dapat diakses, coba lagi"})
     if d is None:
-        msg = "lokasi di luar wilayah Indonesia" if data_spasial.MODE == "riil" else "lokasi di luar kawasan cakupan MVP"
+        msg = ("lokasi di luar wilayah Indonesia" if data_spasial.pilih_mode(mode) == "riil"
+               else "lokasi di luar kawasan cakupan data dummy (Temanggung, Sembalun, Tawangmangu)")
         raise HTTPException(400, {"error": msg})
     if d["nilai"].get("ph_tanah") is None and d["nilai"].get("tekstur") is None and d["asal"] == "langsung":
         raise HTTPException(400, {"error": "tidak ada data tanah di titik ini (kemungkinan laut, danau, atau permukiman padat)"})
@@ -151,27 +156,28 @@ def _ambil_lokasi(lat, lon):
 
 
 @app.get("/api/v1/info-data")
-def info_data():
-    return {"mode": data_spasial.MODE, "jumlah_unit": len(data_spasial.UNITS),
-            "jumlah_kawasan": len(data_spasial.KAWASAN), "sumber": data_spasial.INFO_SUMBER,
-            "sumber_parameter": _sumber()}
+def info_data(data: Optional[str] = DATA_Q):
+    m = data_spasial.pilih_mode(data)
+    return {"mode": m, "mode_bawaan": data_spasial.MODE, "mode_tersedia": list(data_spasial.DATASET),
+            "jumlah_unit": len(data_spasial.units_mode(m)), "jumlah_kawasan": len(data_spasial.kawasan_mode(m)),
+            "sumber": data_spasial.info_sumber(m), "sumber_parameter": _sumber(m)}
 
 
 @app.get("/api/v1/data-lokasi")
-def data_lokasi(lat: float, lon: float):
-    d = dict(_ambil_lokasi(lat, lon))
+def data_lokasi(lat: float, lon: float, data: Optional[str] = DATA_Q):
+    d = dict(_ambil_lokasi(lat, lon, data))
     d.pop("iklim_tahunan", None)
     tersedia = sum(v is not None for v in d["nilai"].values())
     d["kelengkapan_data"] = f"{tersedia}/{len(DAFTAR_PARAMETER)}"
-    d["sumber"] = _sumber()
+    d["sumber"] = _sumber(data)
     return d
 
 
 @app.get("/api/v1/peta-kesesuaian")
-def peta_kesesuaian(kawasan_id: Optional[str] = None):
+def peta_kesesuaian(kawasan_id: Optional[str] = None, data: Optional[str] = DATA_Q):
     """Kelas kesesuaian tiap unit lahan (untuk menu Peta)."""
     out = []
-    for u in data_spasial.UNITS:
+    for u in data_spasial.units_mode(data):
         if kawasan_id and u["kawasan_id"] != kawasan_id:
             continue
         h = klasifikasi(u["nilai"])
@@ -190,10 +196,10 @@ def analisis(body: AnalisisIn, authorization: Optional[str] = Header(None)):
     if user and not user["consent"]:
         raise HTTPException(422, {"error": "consent belum diberikan"})
 
-    d = _ambil_lokasi(body.lat, body.lon)
+    d = _ambil_lokasi(body.lat, body.lon, body.data)
 
     nilai = dict(d["nilai"])
-    sumber = _sumber()
+    sumber = _sumber(body.data)
     for k, v in (body.parameter_manual or {}).items():
         if k not in PARAM:
             raise HTTPException(400, {"error": f"parameter tidak dikenal: {k}"})
@@ -217,6 +223,7 @@ def analisis(body: AnalisisIn, authorization: Optional[str] = Header(None)):
         "waktu": datetime.now().isoformat(timespec="seconds"),
         "lokasi": d["lokasi"],
         "elevasi_m": d["elevasi_m"],
+        "sumber_data": data_spasial.pilih_mode(body.data),
         **h,
         "rekomendasi": buat_rekomendasi(h),
         "prediksi_panen": _prediksi_aman(nilai, d["elevasi_m"], data_spasial.kawasan_lokasi(d)),
@@ -299,6 +306,7 @@ def _susun_ulang_hasil(h):
         "waktu": re.sub(r"[^0-9T:-]", "", str(h.get("waktu", "")))[:19] or "-",
         "lokasi": {"lat": lat, "lon": lon, **{f: _teks(lok.get(f)) for f in ("desa", "kecamatan", "kabupaten", "provinsi")}},
         "elevasi_m": elev,
+        "sumber_data": "dummy" if h.get("sumber_data") == "dummy" else "riil",
         **hasil,
         "rekomendasi": buat_rekomendasi(hasil),
         "prediksi_panen": (_prediksi_aman(nilai, elev, data_spasial.kawasan_lokasi({"lokasi": lok}))
