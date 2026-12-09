@@ -4,7 +4,7 @@ const S = {
   user: null,
   tamu: localGet("ag_tamu") === "1",
   consentTamu: localGet("ag_consent") === "1",
-  lokasi: { lat: -7.334, lon: 110.036 },  // default: Kledung, Temanggung
+  lokasi: { lat: -7.33, lon: 110.04 },  // default: Kledung, Temanggung (di dalam grid sentra)
   data: null,          // data otomatis lokasi
   manual: {},          // nilai manual dari uji tanah
   modeManual: false,

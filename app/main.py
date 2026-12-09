@@ -5,6 +5,7 @@ Dokumentasi API otomatis: http://localhost:8000/docs
 """
 import json
 import os
+import re
 import secrets
 import sys
 from pathlib import Path as _P
@@ -218,7 +219,7 @@ def analisis(body: AnalisisIn, authorization: Optional[str] = Header(None)):
         "elevasi_m": d["elevasi_m"],
         **h,
         "rekomendasi": buat_rekomendasi(h),
-        "prediksi_panen": _prediksi_aman(nilai, d["elevasi_m"], (d.get("unit_id") or "").rsplit("-", 2)[0] or None),
+        "prediksi_panen": _prediksi_aman(nilai, d["elevasi_m"], data_spasial.kawasan_lokasi(d)),
     }
     hasil["waktu_proses_ms"] = round((time.perf_counter() - t0) * 1000, 2)
     db.simpan_analisis(hasil, user["id"] if user else None)
@@ -251,16 +252,71 @@ def buat_pdf(h):
     return _buat(h)
 
 
+def _teks(v, batas=120):
+    return str(v if v is not None else "-")[:batas]
+
+
+def _angka(v, lo=None, hi=None):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    if x != x or (lo is not None and x < lo) or (hi is not None and x > hi):
+        return None
+    return x
+
+
+def _susun_ulang_hasil(h):
+    """
+    Bangun ulang hasil analisis dari nilai parameternya saja. Kelas, penjelasan, dan rekomendasi
+    dihitung lagi oleh rule engine, jadi isi PDF tidak bisa dipalsukan lewat data kiriman browser.
+    """
+    if not isinstance(h, dict) or not isinstance(h.get("kelas_per_parameter"), dict):
+        raise ValueError("format tidak valid")
+    nilai, sumber = {}, {}
+    for k, d in h["kelas_per_parameter"].items():
+        if k not in PARAM or not isinstance(d, dict) or d.get("nilai") in (None, ""):
+            continue
+        if PARAM[k]["jenis"] == "numerik":
+            v = _angka(d["nilai"])
+            if v is None:
+                raise ValueError(f"nilai {k} tidak valid")
+        else:
+            v = str(d["nilai"]).strip().lower()
+            if v not in PARAM[k]["pilihan"]:
+                raise ValueError(f"nilai {k} tidak valid")
+        nilai[k] = v
+        sumber[k] = _teks(d.get("sumber"), 40)
+    hasil = klasifikasi(nilai, sumber)
+    lok = h.get("lokasi") if isinstance(h.get("lokasi"), dict) else {}
+    lat, lon = _angka(lok.get("lat"), -90, 90), _angka(lok.get("lon"), -180, 180)
+    if lat is None or lon is None:
+        raise ValueError("koordinat tidak valid")
+    aid = re.sub(r"[^A-Za-z0-9_-]", "", str(h.get("analysis_id", "")))[:40] or "analisis"
+    elev = _angka(h.get("elevasi_m"), -500, 9000)
+    return {
+        "analysis_id": aid,
+        "waktu": re.sub(r"[^0-9T:-]", "", str(h.get("waktu", "")))[:19] or "-",
+        "lokasi": {"lat": lat, "lon": lon, **{f: _teks(lok.get(f)) for f in ("desa", "kecamatan", "kabupaten", "provinsi")}},
+        "elevasi_m": elev,
+        **hasil,
+        "rekomendasi": buat_rekomendasi(hasil),
+        "prediksi_panen": (_prediksi_aman(nilai, elev, data_spasial.kawasan_lokasi({"lokasi": lok}))
+                           if elev is not None else None),
+    }
+
+
 @app.post("/api/v1/laporan-pdf")
 def pdf_dari_hasil(hasil: dict):
-    """PDF dari hasil analisis yang dikirim browser (andal di hosting serverless yang tidak menyimpan data)."""
+    """PDF dari hasil analisis yang dikirim browser (andal di hosting serverless yang tidak menyimpan data).
+    Hanya nilai parameter dan lokasi yang dipakai; sisanya dihitung ulang di server."""
     try:
-        isi = buat_pdf(hasil)
+        h = _susun_ulang_hasil(hasil)
+        isi = buat_pdf(h)
     except Exception:
         raise HTTPException(400, {"error": "data hasil analisis tidak valid"})
-    aid = str(hasil.get("analysis_id", "analisis"))[:40]
     return Response(isi, media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="laporan_{aid}.pdf"'})
+                    headers={"Content-Disposition": f'attachment; filename="laporan_{h["analysis_id"]}.pdf"'})
 
 
 @app.get("/api/v1/analisis/{aid}/pdf")

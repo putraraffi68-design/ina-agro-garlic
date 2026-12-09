@@ -176,6 +176,20 @@ def data_lokasi(lat, lon):
             "elevasi_m": d["elevasi_m"], "nilai": dict(d["nilai"]), "iklim_tahunan": d["tambahan"]["iklim_tahunan"]}
 
 
+def kawasan_lokasi(d):
+    """
+    ID kawasan sentra untuk hasil data_lokasi(): dari unit lahan grid bila titiknya di dalam grid,
+    kalau tidak dari nama kabupaten (mis. titik di Temanggung yang berada di luar petak grid).
+    """
+    if d.get("unit_id"):
+        return d["unit_id"].rsplit("-", 2)[0]
+    kab = str((d.get("lokasi") or {}).get("kabupaten") or "").strip().lower()
+    for k in KAWASAN.values():
+        if kab and kab == str(k.get("kabupaten", "")).strip().lower():
+            return k["id"]
+    return None
+
+
 def cari_tempat(q, batas=8):
     """Pencarian kawasan sentra (lokal) + desa/kecamatan di seluruh Indonesia (Nominatim)."""
     q = q.strip().lower()
