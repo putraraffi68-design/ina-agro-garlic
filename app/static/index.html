@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f6f4f7">
+  <meta name="theme-color" content="#2b211c">
   <title>INA Agro-GARLIC</title>
   <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/static/style.css">
@@ -16,13 +16,26 @@
         <a href="#home" data-tab="home">Beranda</a>
         <a href="#analisis" data-tab="analisis">Analisis Lahan</a>
         <a href="#peta" data-tab="peta">Peta Kesesuaian</a>
+        <a href="#metode" data-tab="metode">Metode</a>
         <a href="#profil" data-tab="profil">Akun &amp; Riwayat</a>
       </nav>
-      <div class="user-box"><span id="user-label"></span><button class="btn-sm" onclick="bantuan()">Bantuan</button></div>
+      <div class="user-box"><div id="data-switch" class="data-switch" role="group" aria-label="Sumber data"><button data-m="riil"><span class="sm-sembunyi">Data </span>riil</button><button data-m="dummy"><span class="sm-sembunyi">Data </span>dummy</button></div><span id="user-label"></span><button class="btn-sm" onclick="bantuan()">Bantuan</button></div>
     </div>
   </header>
+  <div id="demo-banner" class="demo-banner" hidden><div class="wrap"><b>Mode demo · data dummy.</b> Nilai lahan dirancang untuk memperlihatkan semua kelas (S1–N), bukan hasil pengukuran lapangan. <button class="link" onclick="gantiModeData('riil')">Kembali ke data riil</button></div></div>
   <main id="view" class="wrap"></main>
-  <footer id="footer" class="site-footer" hidden><div class="wrap">INA Agro-GARLIC · Prototipe LKP PPKBP Kelompok 2 · Metode rule-based FAO 1976 / juknis BBSDLP (disederhanakan) · <a href="/docs" target="_blank">Dokumentasi API</a></div></footer>
+  <nav id="bottom-nav" class="bottom-nav" hidden aria-label="Menu utama">
+    <a href="#home" data-tab="home"><i class="ic-home"></i>Beranda</a>
+    <a href="#analisis" data-tab="analisis"><i class="ic-pin"></i>Analisis</a>
+    <a href="#peta" data-tab="peta"><i class="ic-map"></i>Peta</a>
+    <a href="#metode" data-tab="metode"><i class="ic-book"></i>Metode</a>
+    <a href="#profil" data-tab="profil"><i class="ic-user"></i>Akun</a>
+  </nav>
+  <footer id="footer" class="site-footer" hidden><div class="wrap foot-in">
+    <div class="foot-brand"><b>INA Agro-GARLIC</b><span>Kesesuaian lahan bawang putih untuk petani dan penyuluh.</span></div>
+    <div class="foot-links"><a href="#analisis">Analisis lahan</a><a href="#peta">Peta kesesuaian</a><a href="#metode">Metode &amp; sumber</a><a href="#" onclick="bantuan();return false">Bantuan</a><a href="/docs" target="_blank">Dokumentasi API</a></div>
+    <div class="foot-note">Prototipe LKP PPKBP Kelompok 2 · Rule-based FAO 1976 / juknis BBSDLP (disederhanakan)</div>
+  </div></footer>
   <div id="modal" class="modal" hidden><div class="modal-box"><div id="modal-body"></div>
     <button class="btn" onclick="tutupModal()">Tutup</button></div></div>
   <div id="toast" class="toast" hidden></div>
