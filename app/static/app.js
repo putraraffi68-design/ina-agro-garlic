@@ -52,10 +52,11 @@ async function route() {
   if (!masukAtauTamu()) r = "login";
   if (r === "hasil" && !S.hasil) r = "analisis";
   const fn = LAYAR[r] || layarHome;
-  $("#header").hidden = $("#footer").hidden = r === "login";
+  $("#header").hidden = $("#footer").hidden = $("#bottom-nav").hidden = r === "login";
   document.body.classList.toggle("is-login", r === "login");
   const tab = r === "hasil" ? "analisis" : r;
-  document.querySelectorAll(".site-nav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
+  document.querySelectorAll(".site-nav a, .bottom-nav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
+  document.body.dataset.layar = r;
   $("#user-label").textContent = S.user ? (S.user.nama || S.user.kontak) : "Mode tamu";
   tampilModeData();
   window.scrollTo(0, 0);
@@ -107,7 +108,7 @@ function layarLogin(daftar = false) {
   <section class="login-split">
     <div class="login-intro">
       <div class="merek">${LOGO}<span>INA Agro-GARLIC</span></div>
-      <h1>Cek dulu tanahnya, baru tanam bawang putih.</h1>
+      <h1>Tahu lahan cocok <em>sebelum</em> tanam bawang putih.</h1>
       <p class="lead">INA Agro-GARLIC menilai kesesuaian lahan dari data iklim, tanah, dan lereng di titik kebun Anda.</p>
       <ul class="fitur">
         <li><b>Pilih lokasi lahan</b> di peta, lewat nama desa, atau koordinat.</li>
@@ -170,22 +171,64 @@ function kebijakanPrivasi() {
 /* ---------------- Home ---------------- */
 async function layarHome() {
   const nama = S.user ? (S.user.nama || S.user.kontak) : "Tamu";
+  const riil = modeData() === "riil";
+  const contoh = [["Suhu rerata", "18,4 °C", "S1"], ["Curah hujan", "2.100 mm", "S2"], ["pH tanah", "6,0", "S1"], ["Lereng", "6 %", "S1"]];
   $("#view").innerHTML = `
-  <div class="hero">
-    <div><div class="sapa">Halo, ${esc(nama)}</div>
-      <h1>Lahan mana yang mau Anda cek hari ini?</h1>
-      <p>Pilih titik kebun di peta. Sistem mengambil data iklim, tanah, dan lereng di titik itu, lalu menentukan kelas kesesuaian untuk bawang putih beserta faktor pembatas dan rekomendasinya.</p></div>
-    <div class="hero-act"><a class="btn primary big" href="#analisis">Mulai analisis lahan</a><a class="btn" href="#peta">Lihat peta kesesuaian</a></div>
-  </div>
-  <div class="skala">
-    ${[["S1", "Sangat sesuai"], ["S2", "Cukup sesuai"], ["S3", "Sesuai marginal"], ["N", "Tidak sesuai"]].map(([k, t]) =>
-      `<div><div class="bar4 bg-${k}"></div><b class="kelas-${k}">${k}</b><span>${t}</span></div>`).join("")}
-  </div>
-  <p class="skala-note">Kelas akhir mengikuti parameter yang paling buruk (hukum minimum). Parameter itu disebut faktor pembatas, dan rekomendasi budidaya disusun untuk memperbaikinya.</p>
-  <div class="grid-2">
+  <section class="hero-band"><div class="hero-in">
+    <div class="hero-teks">
+      <span class="pill-hero"><b>●</b> Sistem pakar FAO 1976 · Juknis BBSDLP${riil ? "" : " · mode demo"}</span>
+      <div class="sapa">Halo, ${esc(nama)}</div>
+      <h1>Tahu lahan cocok <em>sebelum</em> tanam bawang putih.</h1>
+      <p class="lead">Pilih titik kebun di peta. Dalam hitungan detik Anda mendapat kelas kesesuaian, faktor pembatas, rekomendasi pupuk, dan perkiraan hasil panen.</p>
+      <div class="hero-cta"><a class="btn gold" href="#analisis">Analisis lahan sekarang →</a><a class="btn ghost" href="#peta">Lihat peta ${riil ? "sentra" : "demo"}</a></div>
+      <div class="angka-hero">
+        <div><b>${S.info?.jumlah_kawasan ?? "–"}</b>${riil ? "sentra bawang putih" : "kawasan demo"}</div>
+        <div><b>${S.info?.jumlah_unit ?? "–"}</b>${riil ? "unit lahan riil" : "petak data dummy"}</div>
+        <div><b>7</b>parameter tanah &amp; iklim</div>
+        <div><b>4</b>kelas S1 sampai N</div>
+      </div>
+    </div>
+    <div class="hero-app" aria-hidden="true">
+      <div class="top"><span>Contoh tampilan hasil</span><span>Laporan PDF ↓</span></div>
+      <div class="mini-grid">${Array.from({ length: 36 }, (_, n) => { const d = Math.hypot(Math.floor(n / 9) - 1.6, (n % 9) - 4); return `<span class="bg-${["S1", "S2", "S3", "N"][Math.min(3, Math.floor(d / 1.6))]}"></span>`; }).join("")}</div>
+      <div class="verdict"><div><div class="huruf kelas-S2">S2</div><b>Cukup sesuai</b></div>
+        <div class="rows">${contoh.map(([a, b, k]) => `<div><span>${a}</span><b class="kelas-${k}">${b} · ${k}</b></div>`).join("")}<div><span>Prediksi panen</span><b>7,4 ton/ha</b></div></div></div>
+    </div>
+  </div></section>
+
+  <section class="seksi">
+    <span class="eyebrow">Fitur</span><h2>Semua yang dibutuhkan petani dan penyuluh</h2>
+    <p class="lead-2">Satu alur sederhana, dari memilih lokasi sampai laporan siap dibawa ke lapangan.</p>
+    <div class="fitur-grid">
+      ${[["ic-pin", "Data lahan otomatis", "Suhu, curah hujan, pH, C-organik, lereng, drainase, dan tekstur terisi sendiri dari SoilGrids, ERA5, dan DEM."],
+         ["ic-layer", "Kelas S1 sampai N", "Penilaian rule-based yang transparan: setiap kelas disertai faktor pembatas dan alasannya."],
+         ["ic-leaf", "Rekomendasi budidaya", "Saran pengapuran, bahan organik, pengolahan lahan, dan dosis pupuk dasar per faktor pembatas."],
+         ["ic-chart", "Prediksi hasil panen", "Model machine learning dari data produksi BPS memperkirakan ton per hektare beserta rentangnya."],
+         ["ic-map", "Peta kesesuaian", "Sebaran kelas tiap petak lahan di sentra bawang putih dalam satu peta berwarna."],
+         ["ic-doc", "Laporan & riwayat", "Unduh PDF untuk penyuluh dan simpan riwayat analisis di akun Anda."]]
+        .map(([ic, t, d]) => `<div class="fitur-card"><i class="${ic}"></i><h3>${t}</h3><p>${d}</p></div>`).join("")}
+    </div>
+  </section>
+
+  <section class="seksi">
+    <span class="eyebrow">Cara kerja</span><h2>Empat langkah, kurang dari satu menit</h2>
+    <div class="langkah">
+      <div><b>01</b><h3>Pilih lokasi</h3><p>Cari nama desa, klik peta, atau pakai GPS.</p></div>
+      <div><b>02</b><h3>Periksa data</h3><p>Ubah manual bila punya hasil uji tanah sendiri.</p></div>
+      <div><b>03</b><h3>Lihat kelas</h3><p>Kelas akhir mengikuti faktor yang paling membatasi.</p></div>
+      <div><b>04</b><h3>Bawa laporannya</h3><p>Rekomendasi dan PDF siap dipakai di lapangan.</p></div>
+    </div>
+    <div class="skala-blok">${[["S1", "Sangat sesuai"], ["S2", "Cukup sesuai"], ["S3", "Sesuai marginal"], ["N", "Tidak sesuai"]].map(([k, t]) => `<div class="bg-${k}"><b>${k}</b>${t}</div>`).join("")}</div>
+    <p class="small muted">Kelas akhir mengikuti parameter yang paling buruk (hukum minimum). <a href="#metode">Pelajari metodenya</a>.</p>
+  </section>
+
+  <section class="seksi"><div class="grid-2">
     <div class="card" id="home-riw"><h3>Analisis tersimpan terakhir</h3><div class="muted small">${S.user ? "Memuat…" : "Masuk dengan akun untuk menyimpan riwayat analisis."}</div></div>
-    <div class="card"><h3>${S.info?.mode === "riil" ? `Sentra bawang putih (${S.info.jumlah_unit} unit lahan riil)` : "Kawasan demo (data dummy)"}</h3><div id="home-kaw" class="kaw-list"><span class="small muted">Memuat…</span></div></div>
-  </div>`;
+    <div class="card"><h3>${riil ? `Sentra bawang putih (${S.info?.jumlah_unit ?? ""} unit lahan riil)` : "Kawasan demo (data dummy)"}</h3><div id="home-kaw" class="kaw-list"><span class="small muted">Memuat…</span></div></div>
+  </div></section>
+
+  <section class="cta-band"><div><h2>Cek lahan Anda sekarang</h2><p>Gratis dan tanpa perlu daftar. Pakai mode demo untuk melihat keempat kelas kesesuaian.</p></div>
+    <div class="cta-act"><a class="btn gold" href="#analisis">Mulai analisis →</a>${riil ? `<button class="btn ghost" onclick="gantiModeData('dummy')">Coba mode demo</button>` : ""}</div></section>`;
   api("/api/v1/kawasan").then((k) => {
     $("#home-kaw").innerHTML = k.map((x) => `<div class="kaw"><span>${esc(x.nama)}, <span class="muted">Kab. ${esc(x.kabupaten)}</span></span><button class="link" data-c="${x.pusat}">Analisis di sini</button></div>`).join("");
     document.querySelectorAll("#home-kaw [data-c]").forEach((b) => (b.onclick = () => {
