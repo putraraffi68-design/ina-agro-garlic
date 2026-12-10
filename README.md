@@ -117,6 +117,7 @@ dan belum dicocokkan satu per satu dengan tabel bawang putih di juknis maupun di
   2. `python scripts/latih_model_panen.py`
 
   API key BPS tidak disimpan di kode.
+- **Melihat isi pohon Random Forest:** `python scripts/gambar_pohon.py` membuat gambar pohon di `docs/pohon/pohon_<n>.png` dan aturan JIKA–MAKA di `docs/pohon/aturan_pohon.txt` dari model yang dipakai aplikasi. Pilih pohon lain dengan nomornya, mis. `python scripts/gambar_pohon.py 1 5 17`.
 
 ## Web publik
 

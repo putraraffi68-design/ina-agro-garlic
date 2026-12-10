@@ -1,0 +1,39 @@
+ATURAN POHON RANDOM FOREST - PREDIKSI PANEN BAWANG PUTIH (ton/ha)
+Model: app/data/model_panen.json. Setiap pohon menebak sendiri; hasil akhir aplikasi
+= nilai tengah (median) dari tebakan 300 pohon.
+
+=== Pohon ke-1 ===
+  JIKA Elevasi ≤ 1.413 m DAN Curah hujan ≤ 2.518 mm/th
+     MAKA tebakan = 8,55 ton/ha
+  JIKA Elevasi ≤ 1.413 m DAN Curah hujan > 2.518 mm/th DAN Curah hujan ≤ 2.953 mm/th
+     MAKA tebakan = 5,82 ton/ha
+  JIKA Elevasi ≤ 1.413 m DAN Curah hujan > 2.518 mm/th DAN Curah hujan > 2.953 mm/th DAN Curah hujan ≤ 3.712 mm/th
+     MAKA tebakan = 8,24 ton/ha
+  JIKA Elevasi ≤ 1.413 m DAN Curah hujan > 2.518 mm/th DAN Curah hujan > 2.953 mm/th DAN Curah hujan > 3.712 mm/th
+     MAKA tebakan = 5,93 ton/ha
+  JIKA Elevasi > 1.413 m DAN Suhu rerata ≤ 17,99 °C
+     MAKA tebakan = 6,02 ton/ha
+  JIKA Elevasi > 1.413 m DAN Suhu rerata > 17,99 °C
+     MAKA tebakan = 4,73 ton/ha
+
+=== Pohon ke-3 ===
+  JIKA C-organik ≤ 5,30 %
+     MAKA tebakan = 10,48 ton/ha
+  JIKA C-organik > 5,30 % DAN C-organik ≤ 6,47 % DAN Curah hujan ≤ 3.062 mm/th
+     MAKA tebakan = 6,02 ton/ha
+  JIKA C-organik > 5,30 % DAN C-organik ≤ 6,47 % DAN Curah hujan > 3.062 mm/th DAN Lereng ≤ 23,72 %
+     MAKA tebakan = 4,65 ton/ha
+  JIKA C-organik > 5,30 % DAN C-organik ≤ 6,47 % DAN Curah hujan > 3.062 mm/th DAN Lereng > 23,72 %
+     MAKA tebakan = 5,52 ton/ha
+  JIKA C-organik > 5,30 % DAN C-organik > 6,47 % DAN Curah hujan ≤ 3.762 mm/th
+     MAKA tebakan = 6,74 ton/ha
+  JIKA C-organik > 5,30 % DAN C-organik > 6,47 % DAN Curah hujan > 3.762 mm/th
+     MAKA tebakan = 7,31 ton/ha
+
+=== Ringkasan 300 pohon: pertanyaan pertama (paling atas) ===
+  C-organik    194 pohon (65%)
+  Elevasi       35 pohon (12%)
+  Suhu rerata   33 pohon (11%)
+  Curah hujan   20 pohon (7%)
+  Lereng        18 pohon (6%)
+  Jumlah daun per pohon: 4 daun = 15 pohon, 5 daun = 176 pohon, 6 daun = 102 pohon, 7 daun = 7 pohon
